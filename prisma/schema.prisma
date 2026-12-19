@@ -1,0 +1,91 @@
+// Схема базы данных: система учёта оборудования
+// Сущности: User, Location, Equipment, Movement
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum EquipmentStatus {
+  IN_USE      // в эксплуатации
+  IN_STORAGE  // на хранении
+  REPAIR      // в ремонте
+  WRITTEN_OFF // списано
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(user)
+  createdAt    DateTime @default(now())
+
+  equipment Equipment[] // оборудование, добавленное пользователем
+  movements Movement[]  // перемещения, выполненные пользователем
+
+  @@map("users")
+}
+
+model Location {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  equipment    Equipment[] // оборудование, находящееся здесь сейчас
+  movementsFrom Movement[] @relation("MovementFrom")
+  movementsTo   Movement[] @relation("MovementTo")
+
+  @@map("locations")
+}
+
+model Equipment {
+  id           Int             @id @default(autoincrement())
+  name         String
+  inventoryNumber String       @unique
+  serialNumber String?
+  status       EquipmentStatus @default(IN_STORAGE)
+  purchaseDate DateTime?
+  notes        String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  locationId   Int
+  location     Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  createdById  Int
+  createdBy    User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  movements Movement[]
+
+  @@index([locationId])
+  @@index([status])
+  @@map("equipment")
+}
+
+model Movement {
+  id             Int      @id @default(autoincrement())
+  movedAt        DateTime @default(now())
+  comment        String?
+
+  equipmentId    Int
+  equipment      Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  fromLocationId Int?      // null — первичное размещение
+  fromLocation   Location? @relation("MovementFrom", fields: [fromLocationId], references: [id], onDelete: Restrict)
+  toLocationId   Int
+  toLocation     Location  @relation("MovementTo", fields: [toLocationId], references: [id], onDelete: Restrict)
+  movedById      Int
+  movedBy        User      @relation(fields: [movedById], references: [id], onDelete: Restrict)
+
+  @@index([equipmentId])
+  @@map("movements")
+}

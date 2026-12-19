@@ -1,0 +1,59 @@
+digraph ER {
+  graph [rankdir=TB, newrank=true, splines=true, nodesep=1.2, ranksep=1.0, fontname="Helvetica", bgcolor="white", pad=0.3];
+  node  [shape=plain, fontname="Helvetica", fontsize=13];
+  edge  [fontname="Helvetica", fontsize=11, color="#444444", arrowhead=none, arrowtail=none];
+
+  users [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#FFFFFF">
+      <TR><TD COLSPAN="3" BGCOLOR="#DCE9F7"><B>users</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK</TD><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">SERIAL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">email (UNIQUE)</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">passwordHash</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">role</TD><TD ALIGN="LEFT">Role (user|admin)</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">createdAt</TD><TD ALIGN="LEFT">TIMESTAMP</TD></TR>
+    </TABLE>>];
+
+  locations [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#FFFFFF">
+      <TR><TD COLSPAN="3" BGCOLOR="#DCE9F7"><B>locations</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK</TD><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">SERIAL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">name (UNIQUE)</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">description</TD><TD ALIGN="LEFT">TEXT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">createdAt</TD><TD ALIGN="LEFT">TIMESTAMP</TD></TR>
+    </TABLE>>];
+
+  equipment [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#FFFFFF">
+      <TR><TD COLSPAN="3" BGCOLOR="#DCE9F7"><B>equipment</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK</TD><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">SERIAL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">inventoryNumber (UNIQUE)</TD><TD ALIGN="LEFT">TEXT</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">serialNumber</TD><TD ALIGN="LEFT">TEXT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT">EquipmentStatus</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">purchaseDate</TD><TD ALIGN="LEFT">TIMESTAMP NULL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">notes</TD><TD ALIGN="LEFT">TEXT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">createdAt / updatedAt</TD><TD ALIGN="LEFT">TIMESTAMP</TD></TR>
+      <TR><TD ALIGN="LEFT">FK</TD><TD ALIGN="LEFT" PORT="loc">locationId</TD><TD ALIGN="LEFT">INT → locations.id</TD></TR>
+      <TR><TD ALIGN="LEFT">FK</TD><TD ALIGN="LEFT" PORT="usr">createdById</TD><TD ALIGN="LEFT">INT → users.id</TD></TR>
+    </TABLE>>];
+
+  movements [label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" BGCOLOR="#FFFFFF">
+      <TR><TD COLSPAN="3" BGCOLOR="#DCE9F7"><B>movements</B></TD></TR>
+      <TR><TD ALIGN="LEFT">PK</TD><TD ALIGN="LEFT" PORT="id">id</TD><TD ALIGN="LEFT">SERIAL</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">movedAt</TD><TD ALIGN="LEFT">TIMESTAMP</TD></TR>
+      <TR><TD ALIGN="LEFT"></TD><TD ALIGN="LEFT">comment</TD><TD ALIGN="LEFT">TEXT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">FK</TD><TD ALIGN="LEFT" PORT="eq">equipmentId</TD><TD ALIGN="LEFT">INT → equipment.id</TD></TR>
+      <TR><TD ALIGN="LEFT">FK</TD><TD ALIGN="LEFT" PORT="from">fromLocationId</TD><TD ALIGN="LEFT">INT NULL → locations.id</TD></TR>
+      <TR><TD ALIGN="LEFT">FK</TD><TD ALIGN="LEFT" PORT="to">toLocationId</TD><TD ALIGN="LEFT">INT → locations.id</TD></TR>
+      <TR><TD ALIGN="LEFT">FK</TD><TD ALIGN="LEFT" PORT="by">movedById</TD><TD ALIGN="LEFT">INT → users.id</TD></TR>
+    </TABLE>>];
+
+  // Связи 1 : N (линии между таблицами; FK указаны в подписях)
+  locations -> equipment [label="  1 : N  equipment.locationId  ", arrowhead=crow, taillabel="1"];
+  users     -> equipment [label="  1 : N  equipment.createdById  ", arrowhead=crow, taillabel="1"];
+  equipment -> movements [label="  1 : N  movements.equipmentId  ", arrowhead=crow, taillabel="1"];
+  locations -> movements [label="  1 : N  fromLocationId / toLocationId  ", arrowhead=crow, taillabel="1"];
+  users     -> movements [label="  1 : N  movements.movedById  ", arrowhead=crow, taillabel="1"];
+}

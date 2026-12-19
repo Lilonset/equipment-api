@@ -1,0 +1,340 @@
+### ============================================================
+### ДЕМО-СЦЕНАРИЙ ДЛЯ ЗАЩИТЫ: REST API учёта оборудования
+### Нужно расширение VS Code "REST Client" (автор Huachao Mao).
+### Запросы выполняются СВЕРХУ ВНИЗ: над каждым запросом нажмите "Send Request".
+### Токены подставляются автоматически, вставлять ничего не нужно.
+### Перед показом: сервер запущен (npm start), база заполнена (npm run db:seed).
+### ============================================================
+
+@host = http://localhost:3000/api
+@userToken = {{loginUser.response.body.data.token}}
+@adminToken = {{loginAdmin.response.body.data.token}}
+@studentToken = {{loginStudent.response.body.data.token}}
+
+
+### ------------------------------------------------------------
+### 0. Сервер работает (доступно всем, guest)
+# Ожидается: 200
+GET {{host}}/health
+
+
+### ------------------------------------------------------------
+### 1. РЕГИСТРАЦИЯ И ВХОД
+### ------------------------------------------------------------
+
+### 1.1 Регистрация. Даже если передать role=admin, будет создан user
+# Ожидается: 201
+# (при повторном запуске будет 409 — email уже занят, это тоже можно показать)
+# @name register
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "name": "Студент Демо",
+  "password": "Secret123",
+  "role": "admin"
+}
+
+### 1.2 Вход: получаем JWT-токен нового пользователя
+# Ожидается: 200
+# @name loginStudent
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "Secret123"
+}
+
+### 1.3 Вход обычным пользователем (user) из тестовых данных
+# Ожидается: 200
+# @name loginUser
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "User12345"
+}
+
+### 1.4 Вход администратором (admin)
+# Ожидается: 200
+# @name loginAdmin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "Admin12345"
+}
+
+### 1.5 Кто я? Данные по токену (без passwordHash)
+# Ожидается: 200
+GET {{host}}/auth/me
+Authorization: Bearer {{userToken}}
+
+### 1.6 Неверный пароль
+# Ожидается: 401
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "password": "WrongPass1"
+}
+
+
+### ------------------------------------------------------------
+### 2. ЗАПРОСЫ БЕЗ JWT И С ПОДДЕЛЬНЫМ JWT
+### ------------------------------------------------------------
+
+### 2.1 Без токена
+# Ожидается: 401
+GET {{host}}/equipment
+
+### 2.2 Поддельный токен
+# Ожидается: 401
+GET {{host}}/equipment
+Authorization: Bearer fake.token.value
+
+
+### ------------------------------------------------------------
+### 3. CRUD ОБОРУДОВАНИЯ (основная сущность)
+### ------------------------------------------------------------
+
+### 3.1 GET список (с пагинацией). В ответе место и автор — связанный запрос include
+# Ожидается: 200
+GET {{host}}/equipment?page=1&limit=5
+Authorization: Bearer {{userToken}}
+
+### 3.2 GET список с фильтром по статусу и поиском
+# Ожидается: 200
+GET {{host}}/equipment?status=IN_USE&search=lenovo
+Authorization: Bearer {{userToken}}
+
+### 3.3 GET по ID
+# Ожидается: 200
+GET {{host}}/equipment/1
+Authorization: Bearer {{userToken}}
+
+### 3.4 GET несуществующий ID
+# Ожидается: 404
+GET {{host}}/equipment/999999
+Authorization: Bearer {{userToken}}
+
+### 3.5 POST создание. Владелец берётся из токена, а не из тела запроса
+# Ожидается: 201
+# @name createEq
+POST {{host}}/equipment
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Сканер Epson Perfection",
+  "inventoryNumber": "DEMO-{{$timestamp}}",
+  "serialNumber": "EP-DEMO-1",
+  "status": "IN_STORAGE",
+  "purchaseDate": "2025-02-01",
+  "locationId": 1,
+  "createdById": 1
+}
+
+### 3.6 POST с ошибками в данных
+# Ожидается: 400
+POST {{host}}/equipment
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "a",
+  "locationId": "abc"
+}
+
+### 3.7 POST с уже существующим инвентарным номером
+# Ожидается: 409
+POST {{host}}/equipment
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Дубликат ноутбука",
+  "inventoryNumber": "INV-0001",
+  "locationId": 1
+}
+
+### 3.8 PATCH изменение своей записи
+# Ожидается: 200
+PATCH {{host}}/equipment/{{createEq.response.body.data.id}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "status": "REPAIR",
+  "notes": "Не включается"
+}
+
+
+### ------------------------------------------------------------
+### 4. СВЯЗАННЫЕ ВЫБОРКИ
+### ------------------------------------------------------------
+
+### 4.1 Оборудование в месте (место 1 = Склад)
+# Ожидается: 200
+GET {{host}}/locations/1/equipment
+Authorization: Bearer {{userToken}}
+
+### 4.2 Список мест с количеством оборудования (_count)
+# Ожидается: 200
+GET {{host}}/locations
+Authorization: Bearer {{userToken}}
+
+### 4.3 История перемещений конкретного оборудования
+# Ожидается: 200
+GET {{host}}/equipment/3/movements
+Authorization: Bearer {{userToken}}
+
+
+### ------------------------------------------------------------
+### 5. ПЕРЕМЕЩЕНИЯ (транзакция: запись в истории + смена места)
+### ------------------------------------------------------------
+
+### 5.1 Переместить только что созданное оборудование в место 2
+# Ожидается: 201
+POST {{host}}/movements
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "equipmentId": {{createEq.response.body.data.id}},
+  "toLocationId": 2,
+  "comment": "Переезд в кабинет 101"
+}
+
+### 5.2 То же самое место ещё раз
+# Ожидается: 409
+POST {{host}}/movements
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "equipmentId": {{createEq.response.body.data.id}},
+  "toLocationId": 2
+}
+
+### 5.3 История этого оборудования: теперь 2 записи
+# Ожидается: 200
+GET {{host}}/equipment/{{createEq.response.body.data.id}}/movements
+Authorization: Bearer {{userToken}}
+
+
+### ------------------------------------------------------------
+### 6. ПРАВА: НЕДОСТАТОЧНО ПРАВ (403)
+### ------------------------------------------------------------
+
+### 6.1 user пытается создать место
+# Ожидается: 403
+POST {{host}}/locations
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "name": "Кабинет 300"
+}
+
+### 6.2 user пытается открыть список пользователей
+# Ожидается: 403
+GET {{host}}/users
+Authorization: Bearer {{userToken}}
+
+### 6.3 user пытается изменить чужое оборудование (оборудование 2 добавил admin)
+# Ожидается: 403
+PATCH {{host}}/equipment/2
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "notes": "Попытка взлома"
+}
+
+
+### ------------------------------------------------------------
+### 7. АДМИНИСТРАТОР
+### ------------------------------------------------------------
+
+### 7.1 admin создаёт место
+# Ожидается: 201
+# @name createLoc
+POST {{host}}/locations
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Демо-место {{$timestamp}}",
+  "description": "Создано администратором"
+}
+
+### 7.2 admin смотрит список пользователей (без passwordHash)
+# Ожидается: 200
+GET {{host}}/users
+Authorization: Bearer {{adminToken}}
+
+### 7.3 admin меняет роль зарегистрированного студента
+# Ожидается: 200
+PATCH {{host}}/users/{{loginStudent.response.body.data.user.id}}/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "admin"
+}
+
+### 7.4 admin может изменить чужое оборудование
+# Ожидается: 200
+PATCH {{host}}/equipment/2
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "notes": "Проверено администратором"
+}
+
+### 7.5 Роль в токене фиксируется при входе: старый токен студента всё ещё "user"
+# Ожидается: 403
+GET {{host}}/users
+Authorization: Bearer {{studentToken}}
+
+### 7.6 Возвращаем студенту роль user (чтобы сценарий можно было повторить)
+# Ожидается: 200
+PATCH {{host}}/users/{{loginStudent.response.body.data.user.id}}/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "role": "user"
+}
+
+
+### ------------------------------------------------------------
+### 8. УДАЛЕНИЕ (уборка демо-данных, можно повторять сценарий)
+### ------------------------------------------------------------
+
+### 8.1 Удаление места с оборудованием запрещено
+# Ожидается: 409
+DELETE {{host}}/locations/2
+Authorization: Bearer {{adminToken}}
+
+### 8.2 user удаляет своё оборудование (вместе с историей)
+# Ожидается: 200
+DELETE {{host}}/equipment/{{createEq.response.body.data.id}}
+Authorization: Bearer {{userToken}}
+
+### 8.3 Повторное удаление
+# Ожидается: 404
+DELETE {{host}}/equipment/{{createEq.response.body.data.id}}
+Authorization: Bearer {{userToken}}
+
+### 8.4 admin удаляет демо-место
+# Ожидается: 200
+DELETE {{host}}/locations/{{createLoc.response.body.data.id}}
+Authorization: Bearer {{adminToken}}

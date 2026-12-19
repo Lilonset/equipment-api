@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Учёт оборудования</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Учёт оборудования</h1>
+
+  <!-- Блок входа и регистрации (две вкладки) -->
+  <section id="login-box">
+    <div class="tabs">
+      <button type="button" id="tab-login" class="tab active">Вход</button>
+      <button type="button" id="tab-register" class="tab">Регистрация</button>
+    </div>
+
+    <!-- Окно входа -->
+    <form id="login-form" class="panel">
+      <h2>Вход</h2>
+      <label>Email <input type="email" id="email" value="user@example.com" required></label>
+      <label>Пароль <input type="password" id="password" value="User12345" required></label>
+      <button type="submit">Войти</button>
+      <p class="hint">Тестовые аккаунты: user@example.com / User12345 и admin@example.com / Admin12345</p>
+      <p class="hint">Нет аккаунта? <a href="#" id="to-register">Зарегистрироваться</a></p>
+    </form>
+
+    <!-- Окно регистрации -->
+    <form id="register-form" class="panel" hidden>
+      <h2>Регистрация</h2>
+      <label>Имя <input type="text" id="reg-name" minlength="2" maxlength="100" required></label>
+      <label>Email <input type="email" id="reg-email" required></label>
+      <label>Пароль <input type="password" id="reg-password" minlength="8" maxlength="72" required></label>
+      <button type="submit">Зарегистрироваться</button>
+      <p class="hint">Пароль: минимум 8 символов, буква и цифра. Новый аккаунт получает роль user.</p>
+      <p class="hint">Уже есть аккаунт? <a href="#" id="to-login">Войти</a></p>
+    </form>
+  </section>
+
+  <!-- Блок после входа -->
+  <section id="app-box" hidden>
+    <p>Вы вошли как <b id="who"></b> <button id="logout" type="button">Выйти</button></p>
+
+    <h2>Список оборудования (<span id="count">0</span>)</h2>
+    <form id="filter-form">
+      <label>Поиск <input type="text" id="search" placeholder="название или номер"></label>
+      <label>Статус
+        <select id="status">
+          <option value="">Все</option>
+          <option value="IN_USE">В эксплуатации</option>
+          <option value="IN_STORAGE">На хранении</option>
+          <option value="REPAIR">В ремонте</option>
+          <option value="WRITTEN_OFF">Списано</option>
+        </select>
+      </label>
+      <button type="submit">Показать</button>
+    </form>
+
+    <!-- Только для администратора: добавление и изменение оборудования -->
+    <div id="admin-tools" hidden>
+      <button type="button" id="add-btn">+ Добавить оборудование</button>
+      <form id="equip-form" class="panel" hidden>
+        <h2 id="equip-form-title">Новое оборудование</h2>
+        <label>Название <input type="text" id="f-name" minlength="2" maxlength="150" required></label>
+        <label>Инв. номер <input type="text" id="f-inv" maxlength="50" required></label>
+        <label>Серийный номер <input type="text" id="f-serial" maxlength="100"></label>
+        <label>Статус
+          <select id="f-status">
+            <option value="IN_USE">В эксплуатации</option>
+            <option value="IN_STORAGE">На хранении</option>
+            <option value="REPAIR">В ремонте</option>
+            <option value="WRITTEN_OFF">Списано</option>
+          </select>
+        </label>
+        <label id="f-location-label">Место <select id="f-location"></select></label>
+        <label>Дата покупки <input type="date" id="f-date"></label>
+        <label>Примечание <input type="text" id="f-notes" maxlength="1000"></label>
+        <button type="submit">Сохранить</button>
+        <button type="button" id="equip-cancel">Отмена</button>
+        <p class="hint" id="f-hint"></p>
+      </form>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Название</th>
+          <th>Инв. номер</th>
+          <th>Статус</th>
+          <th>Место</th>
+          <th>Добавил</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <div id="history" hidden>
+      <h2>История перемещений: <span id="history-title"></span></h2>
+      <ul id="history-list"></ul>
+      <button id="history-close" type="button">Закрыть</button>
+    </div>
+  </section>
+
+  <p id="message" role="alert"></p>
+
+  <script src="app.js"></script>
+</body>
+</html>
